@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:;"
+  />
+  <link rel="icon" type="image/png" href="./assets/hmw-icon.png" />
+  <title>HMW RecordSilent — by HMW Projects</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell mesh">
+    <!-- Single-Row Floating .glass Rounded-[26px] Top Toolbar (PDFReader Signature) -->
+    <header class="top-toolbar top-toolbar-clean">
+      <!-- LEFT: Brand Chip + HMW Projects Badge + Sidebar + Folder + Tray -->
+      <div class="toolbar-group">
+        <button
+          type="button"
+          class="brand-header-chip"
+          id="btnAboutBrand"
+          title="HMW RecordSilent v1.0.0 — Produk dari HMW Projects (Klik untuk info aplikasi)"
+        >
+          <img
+            src="./assets/hmw-icon.png"
+            alt="HMW RecordSilent"
+            class="brand-chip-img"
+          />
+          <span class="brand-header-name">HMW RecordSilent</span>
+          <span class="brand-header-ver" id="brandVersionBadge">v1.0.0</span>
+          <span class="brand-header-update-pill hidden" id="brandUpdatePill">↑ <span id="brandUpdateVer"></span></span>
+        </button>
+
+        <span class="hmw-creator-badge" title="Dibuat oleh HMW Projects">
+          <span class="creator-mint-dot"></span>
+          <span>HMW PROJECTS</span>
+        </span>
+
+        <div class="toolbar-divider"></div>
+
+        <button
+          type="button"
+          class="tb-btn icon-only active"
+          id="btnSidebarToggle"
+          title="Tampilkan / Sembunyikan Panel Rekaman & Log"
+        >
+          <!-- PanelLeft SVG -->
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+        </button>
+
+        <button
+          type="button"
+          class="tb-btn"
+          id="btnOpenFolderTop"
+          title="Buka Folder Penyimpanan Video"
+        >
+          <!-- FolderOpen SVG -->
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>
+          <span class="tb-label">Folder</span>
+        </button>
+
+        <button
+          type="button"
+          class="tb-btn"
+          id="btnHideTray"
+          title="Sembunyikan Jendela ke System Tray (Ctrl+Shift+H)"
+        >
+          <!-- ArrowDownToLine SVG -->
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/></svg>
+          <span class="tb-label">Ke Tray</span>
+        </button>
+      </div>
+
+      <!-- CENTER: Live Status Capsules -->
+      <div class="toolbar-status-center">
+        <div class="status-capsule idle" id="recStatusPill">
+          <span class="status-dot"></span>
+          <span id="recStatusText">SIAP MEREKAM</span>
+        </div>
+
+        <div class="status-capsule neutral" id="sessionStatePill" title="Status sesi jendela & layar Windows">
+          <span class="pastel-dots">
+            <i class="p-peach"></i><i class="p-sky"></i><i class="p-mint"></i>
+          </span>
+          <span id="sessionStateText">Jendela Aktif</span>
+        </div>
+
+        <div class="status-capsule shield hidden" id="powerShieldPill" title="Proteksi daya aktif: kamera tetap merekam saat layar terkunci / mati">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>Anti-Sleep Aktif</span>
+        </div>
+      </div>
+
+      <div class="toolbar-spacer"></div>
+
+      <!-- RIGHT: Command Palette Ctrl+K, Update Button, Focus Mode, Theme Toggle, Properties Toggle -->
+      <div class="toolbar-group">
+        <button
+          type="button"
+          class="tb-btn"
+          id="btnOpenUpdater"
+          title="Periksa Pembaruan Otomatis dari GitHub Releases"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4"/><path d="M12 16V8"/></svg>
+          <span class="tb-label" id="topUpdateBtnLabel">Update</span>
+        </button>
+
+        <button
+          type="button"
+          class="cmd-trigger-pill"
+          id="btnCommandPalette"
+          title="Cari & jalankan fitur apa saja dengan cepat (Ctrl+K)"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></svg>
+          <span>Cari Fitur...</span>
+          <kbd class="cmd-kbd">Ctrl K</kbd>
+        </button>
+
+        <button
+          type="button"
+          class="tb-btn icon-only"
+          id="btnFocusToggle"
+          title="Mode Fokus — Sembunyikan panel samping (Ctrl+Shift+F)"
+        >
+          <svg id="iconFocusMax" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+          <svg id="iconFocusMin" class="hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+        </button>
+
+        <button
+          type="button"
+          class="tb-btn icon-only"
+          id="btnThemeToggle"
+          title="Ganti Tema Terang / Gelap"
+        >
+          <svg id="iconMoon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <svg id="iconSun" class="hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
+
+        <button
+          type="button"
+          class="tb-btn icon-only active"
+          id="btnPropertiesToggle"
+          title="Tampilkan / Sembunyikan Panel Pengaturan Kamera"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 3-Column Bento Workspace -->
+    <div class="workspace-body">
+      <!-- LEFT SIDEBAR: Hasil Rekaman & Log Aktivitas (.glass Rounded-[26px] Bento Panel) -->
+      <aside class="sidebar-left grain" id="leftSidebar">
+        <div class="sidebar-tabs">
+          <button type="button" class="sidebar-tab active" id="tabBtnRecordings">
+            <span>Hasil Rekaman</span>
+            <span class="doc-tab-count" id="recCountBadge">0</span>
+          </button>
+          <button type="button" class="sidebar-tab" id="tabBtnLogs">
+            <span>Log Lock/BG</span>
+          </button>
+        </div>
+
+        <!-- Tab 1: Recordings -->
+        <div class="sidebar-pane" id="paneRecordings">
+          <div class="sidebar-actions-bar">
+            <span>Video Tersimpan</span>
+            <button type="button" class="text-action-btn" id="btnRefreshRecordings">↻ Muat Ulang</button>
+          </div>
+          <div class="sidebar-scroll" id="recordingsList">
+            <div class="empty-state">Belum ada rekaman tersimpan.</div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Background & Lock Screen Log -->
+        <div class="sidebar-pane hidden" id="paneLogs">
+          <div class="sidebar-actions-bar">
+            <span>Bukti Aktivitas Background</span>
+            <button type="button" class="text-action-btn" id="btnClearLog">Bersihkan</button>
+          </div>
+          <div class="sidebar-scroll log-scroll" id="activityLog"></div>
+        </div>
+      </aside>
+
+      <!-- CENTER VIEWPORT: Camera Stage + Floating Bottom Pill Dock -->
+      <main class="viewport-stage">
+        <div class="camera-stage-wrap">
+          <div class="camera-stage-shell grain" id="videoViewport">
+            <video id="cameraPreview" autoplay playsinline muted></video>
+
+            <!-- Top Frosted Glass HUD -->
+            <div class="hud-top">
+              <div class="hud-pill hud-timer">
+                <span class="rec-dot" id="hudRecDot"></span>
+                <span id="timerDisplay">00:00:00</span>
+              </div>
+
+              <div class="hud-right-group">
+                <div class="hud-pill mic-pill" title="Level sinyal mikrofon">
+                  <span id="micIcon" class="mic-label">MIC</span>
+                  <div class="mic-meter-track">
+                    <div class="mic-meter-fill" id="micMeterFill"></div>
+                  </div>
+                </div>
+                <span class="hud-pill" id="fileSizeDisplay">0.0 MB</span>
+                <span class="hud-pill" id="streamSpecDisplay">—</span>
+              </div>
+            </div>
+
+            <!-- CPU-Saver Paused Preview Overlay -->
+            <div class="viewport-overlay hidden" id="previewPausedOverlay">
+              <div class="overlay-card glass-deep grain">
+                <span class="popover-icon-chip mint overlay-chip">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                </span>
+                <h3 class="display-tight">Mode Hemat CPU Aktif</h3>
+                <p>Render preview layar dihentikan sementara, namun <strong>kamera tetap merekam penuh</strong> di background &amp; saat terkunci.</p>
+                <button type="button" class="tb-btn primary" id="btnResumePreview" style="height: 36px; padding: 0 18px;">
+                  Tampilkan Preview Sekarang
+                </button>
+              </div>
+            </div>
+
+            <!-- No Physical Camera Overlay -->
+            <div class="viewport-overlay hidden" id="noCameraOverlay">
+              <div class="overlay-card glass-deep grain">
+                <span class="popover-icon-chip peach overlay-chip">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                </span>
+                <h3 class="display-tight" id="noCameraTitle">Kamera Belum Terdeteksi</h3>
+                <p id="noCameraMessage">Pastikan webcam USB terpasang dan izin kamera Windows aktif, atau gunakan Kamera Virtual untuk menguji rekaman background &amp; lock screen.</p>
+                <div class="overlay-actions">
+                  <button type="button" class="tb-btn primary" id="btnRetryCamera" style="height: 36px; padding: 0 16px;">
+                    Muat Ulang Kamera
+                  </button>
+                  <button type="button" class="tb-btn glass-btn" id="btnUseVirtualCamera" style="height: 36px; padding: 0 16px;">
+                    Uji Coba Kamera Virtual
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Signature Footer Credit matching PDFReader WelcomeScreen -->
+          <div class="stage-brand-footer">
+            HMW RecordSilent <span id="footerVersionText">v1.0.0</span> &bull; Produk dari <strong>HMW Projects</strong> &bull; Tetap Merekam di Background &amp; Lock Screen (100% Lokal &amp; Offline)
+          </div>
+        </div>
+
+        <!-- Signature Floating Bottom Capsule Dock (PDFReader Style) -->
+        <div class="floating-bottom-dock-wrap">
+          <div class="floating-bottom-dock">
+            <button
+              type="button"
+              class="dock-record-btn"
+              id="btnRecordToggle"
+              title="Mulai / Hentikan Rekaman Kamera (Ctrl+Shift+R)"
+            >
+              <span class="rec-btn-dot" id="recordBtnDot"></span>
+              <span id="recordBtnLabel">Mulai Rekam</span>
+              <kbd class="dock-kbd">Ctrl+Shift+R</kbd>
+            </button>
+
+            <button
+              type="button"
+              class="tb-btn"
+              id="btnPauseToggle"
+              disabled
+              title="Jeda / Lanjutkan Rekaman"
+            >
+              <span id="pauseBtnLabel">Jeda</span>
+            </button>
+
+            <button
+              type="button"
+              class="tb-btn dock-lock-pill"
+              id="btnRecordAndLock"
+              title="Pastikan kamera merekam lalu langsung mengunci layar PC (Win+L)"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span id="recordAndLockLabel">Rekam &amp; Kunci PC</span>
+            </button>
+
+            <div class="toolbar-divider"></div>
+
+            <button
+              type="button"
+              class="dock-icon-btn active"
+              id="btnMirrorToggle"
+              title="Cerminkan Tampilan Preview (Mirror)"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>
+            </button>
+
+            <button
+              type="button"
+              class="dock-icon-btn"
+              id="btnTogglePreview"
+              title="Matikan / Tampilkan Preview Layar (Hemat CPU)"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+
+            <button
+              type="button"
+              class="dock-icon-btn"
+              id="btnLockOnly"
+              title="Kunci Layar Windows Sekarang (Ctrl+Shift+L)"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <!-- RIGHT SIDEBAR: Properties & Background Settings (.glass Rounded-[26px] Bento Inspector) -->
+      <aside class="properties-panel grain" id="rightInspector">
+        <div class="prop-section">
+          <div class="prop-header-row">
+            <span class="prop-title">Perangkat Kamera &amp; Audio</span>
+            <button type="button" class="text-action-btn" id="btnRefreshDevices">↻ Pindai</button>
+          </div>
+
+          <div class="prop-field">
+            <label class="prop-label" for="cameraSelect">Sumber Kamera</label>
+            <select class="prop-select" id="cameraSelect"></select>
+          </div>
+
+          <div class="prop-field">
+            <div class="prop-row">
+              <label class="prop-label" for="micSelect">Mikrofon</label>
+              <label class="inline-switch">
+                <input type="checkbox" id="chkRecordAudio" checked />
+                <span>Rekam Suara</span>
+              </label>
+            </div>
+            <select class="prop-select" id="micSelect"></select>
+          </div>
+        </div>
+
+        <div class="prop-section">
+          <span class="prop-title">Kualitas &amp; Format Video</span>
+
+          <div class="prop-grid-2">
+            <div class="prop-field">
+              <label class="prop-label" for="resolutionSelect">Resolusi</label>
+              <select class="prop-select" id="resolutionSelect">
+                <option value="1920x1080">1080p Full HD</option>
+                <option value="1280x720" selected>720p HD</option>
+                <option value="640x480">480p Hemat</option>
+              </select>
+            </div>
+
+            <div class="prop-field">
+              <label class="prop-label" for="fpsSelect">Frame Rate</label>
+              <select class="prop-select" id="fpsSelect">
+                <option value="60">60 FPS</option>
+                <option value="30" selected>30 FPS</option>
+                <option value="15">15 FPS</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="prop-field">
+            <label class="prop-label" for="formatSelect">Format &amp; Encoder</label>
+            <select class="prop-select" id="formatSelect">
+              <option value="webm-vp8">WebM VP8 (Stabil Saat Lock)</option>
+              <option value="webm-vp9">WebM VP9 (Kualitas Tinggi)</option>
+              <option value="mp4-h264">MP4 H.264 (Universal)</option>
+            </select>
+          </div>
+
+          <div class="prop-field">
+            <label class="prop-label" for="splitSelect">Auto-Split Durasi File</label>
+            <select class="prop-select" id="splitSelect">
+              <option value="0">Tanpa Batas (1 File Utuh)</option>
+              <option value="15">Potong Tiap 15 Menit</option>
+              <option value="30">Potong Tiap 30 Menit</option>
+              <option value="60">Potong Tiap 60 Menit</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="prop-section">
+          <span class="prop-title">Mode Background &amp; Lock Screen</span>
+
+          <label class="hmw-toggle-card">
+            <input type="checkbox" id="chkMinimizeOnClose" checked />
+            <div>
+              <strong>Masuk Tray Saat Ditutup (X)</strong>
+              <span>Tombol X menyembunyikan jendela tanpa memutus rekaman.</span>
+            </div>
+          </label>
+
+          <label class="hmw-toggle-card">
+            <input type="checkbox" id="chkAutoPausePreview" checked />
+            <div>
+              <strong>Hemat CPU Saat Buka App Lain / Lock</strong>
+              <span>Otomatis hentikan render preview, rekaman tetap jalan 100%.</span>
+            </div>
+          </label>
+
+          <label class="hmw-toggle-card">
+            <input type="checkbox" id="chkAllowMonitorOff" checked />
+            <div>
+              <strong>Izinkan Monitor Mati Saat Terkunci</strong>
+              <span>Layar boleh mati hemat daya, USB kamera tetap aktif.</span>
+            </div>
+          </label>
+        </div>
+
+        <div class="prop-section">
+          <span class="prop-title">Folder Penyimpanan</span>
+          <div class="folder-pill-box" id="outputDirDisplay" title="">Memuat...</div>
+          <div class="prop-btn-row">
+            <button type="button" class="tb-btn glass-btn" id="btnChangeFolder" style="flex: 1;">Pilih Folder</button>
+            <button type="button" class="tb-btn glass-btn" id="btnOpenFolder" style="flex: 1;">Buka Folder</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Command Palette (Ctrl+K) matching PDFReader -->
+    <div class="cmd-palette-backdrop hidden" id="cmdPaletteBackdrop">
+      <div class="cmd-palette-card">
+        <div class="cmd-search-header">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input
+            type="text"
+            class="cmd-search-input"
+            id="cmdSearchInput"
+            placeholder="Ketik perintah (mis. rekam, kunci layar, tray, tema, kamera virtual)..."
+            autocomplete="off"
+          />
+          <kbd class="cmd-kbd">ESC</kbd>
+        </div>
+        <div class="cmd-results-list" id="cmdResultsList"></div>
+        <div class="cmd-palette-footer">
+          <span>↑↓ Navigasi &bull; Enter Jalankan</span>
+          <span>HMW RecordSilent &bull; HMW Projects</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- About HMW Projects Modal (.modal-card Rounded-[34px] Glass-Deep) -->
+    <div class="modal-overlay hidden" id="aboutModalBackdrop">
+      <div class="modal-card grain">
+        <div class="modal-header">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <img src="./assets/hmw-icon.png" alt="HMW RecordSilent" style="width: 40px; height: 40px; border-radius: 11px;" />
+            <div>
+              <h3 class="display-tight" style="font-size: 18px; font-weight: 900;">HMW RecordSilent</h3>
+              <div style="font-size: 12px; color: var(--text-secondary);">Versi 1.0.0 &bull; Dibuat oleh <strong>HMW Projects</strong></div>
+            </div>
+          </div>
+          <button type="button" class="mini-icon-btn" id="btnCloseAbout" title="Tutup">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <p style="color: var(--text-secondary); line-height: 1.55;">
+            Aplikasi perekam kamera desktop Windows dengan antarmuka <strong>Soft Pastel &amp; Ink Glassmorphism</strong> yang dirancang agar webcam tetap merekam stabil walaupun Anda berpindah ke aplikasi lain, menyembunyikan jendela ke System Tray, ataupun mengunci layar PC (<code>Win + L</code>).
+          </p>
+
+          <div class="about-bento-grid">
+            <div class="about-bento-item">
+              <span class="popover-icon-chip sky">⌨</span>
+              <div>
+                <strong>Ctrl + Shift + R</strong>
+                <span>Mulai / Hentikan rekaman dari mana saja</span>
+              </div>
+            </div>
+            <div class="about-bento-item">
+              <span class="popover-icon-chip mint">⬇</span>
+              <div>
+                <strong>Ctrl + Shift + H</strong>
+                <span>Sembunyikan / Tampilkan dari System Tray</span>
+              </div>
+            </div>
+            <div class="about-bento-item">
+              <span class="popover-icon-chip peach">🔒</span>
+              <div>
+                <strong>Ctrl + Shift + L</strong>
+                <span>Kunci layar PC sambil tetap merekam</span>
+              </div>
+            </div>
+            <div class="about-bento-item">
+              <span class="popover-icon-chip sky">⌘</span>
+              <div>
+                <strong>Ctrl + K</strong>
+                <span>Command Palette pencarian fitur cepat</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <span style="margin-right: auto; font-size: 11.5px; color: var(--text-muted); font-weight: 600;">
+            Copyright &copy; 2026 HMW Projects &bull; MIT License
+          </span>
+          <button type="button" class="tb-btn glass-btn" id="btnCheckUpdateFromAbout" style="height: 34px; padding: 0 14px;">
+            Periksa Update
+          </button>
+          <button type="button" class="tb-btn primary" id="btnOkAbout" style="height: 34px; padding: 0 18px;">
+            Tutup
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Update Center Modal (.modal-card Rounded-[34px] Glass-Deep matching PDFReader) -->
+    <div class="modal-overlay hidden" id="updateModalBackdrop">
+      <div class="modal-card grain" style="max-width: 540px;">
+        <div class="modal-header">
+          <div style="display: flex; align-items: center; gap: 11px;">
+            <span class="popover-icon-chip mint" style="width: 36px; height: 36px;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4"/><path d="M12 16V8"/></svg>
+            </span>
+            <div>
+              <h3 class="display-tight" style="font-size: 17px; font-weight: 900;">Pembaruan HMW RecordSilent</h3>
+              <div style="font-size: 11.5px; color: var(--text-secondary);">
+                Versi terpasang saat ini: <strong id="updCurrentVerLabel">v1.0.0</strong>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="mini-icon-btn" id="btnCloseUpdateModal" title="Tutup">✕</button>
+        </div>
+
+        <div class="modal-body" id="updateModalBody">
+          <!-- Dynamically rendered by app.js -->
+        </div>
+
+        <div class="modal-footer" style="justify-content: space-between;">
+          <div style="display: flex; gap: 6px;">
+            <button type="button" class="tb-btn glass-btn" id="btnOpenGitHubReleases" title="Buka halaman rilis GitHub resmi">
+              <span>GitHub Releases ↗</span>
+            </button>
+            <button type="button" class="tb-btn hidden" id="btnSkipUpdateVersion">
+              <span id="btnSkipUpdateLabel">Lewati</span>
+            </button>
+            <button type="button" class="tb-btn glass-btn hidden" id="btnShowDownloadedUpdate" title="Tampilkan file di Explorer">
+              <span>📂 Folder</span>
+            </button>
+          </div>
+
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="tb-btn hidden" id="btnCancelUpdateDownload" style="color: var(--danger);">
+              <span>Batalkan</span>
+            </button>
+            <button type="button" class="tb-btn primary" id="btnPrimaryUpdateAction" style="height: 34px; padding: 0 16px;">
+              <span id="btnPrimaryUpdateLabel">Periksa Pembaruan</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Non-Intrusive Floating Update Notification Card (Bottom-Right) -->
+    <div class="update-notify-card hidden" id="updateNotifyCard" role="status" aria-live="polite">
+      <div class="update-notify-header">
+        <span class="update-notify-badge">✦ Update Tersedia</span>
+        <button type="button" class="mini-icon-btn" id="btnDismissUpdateCard" style="width: 22px; height: 22px;" title="Tutup">✕</button>
+      </div>
+      <div class="update-notify-title" id="updateNotifyTitle">HMW RecordSilent versi baru sudah rilis!</div>
+      <div class="update-notify-desc" id="updateNotifyDesc">Klik Lihat &amp; Update untuk memperbarui otomatis.</div>
+      <div class="update-notify-actions">
+        <button type="button" class="tb-btn primary" id="btnOpenUpdateFromCard" style="flex: 1; height: 31px; font-size: 12px;">
+          Lihat &amp; Update
+        </button>
+        <button type="button" class="tb-btn glass-btn" id="btnLaterUpdateCard" style="height: 31px; font-size: 12px;">
+          Nanti
+        </button>
+      </div>
+    </div>
+
+    <!-- Floating Ink Toast Notification Pill -->
+    <div class="toast-banner hidden" id="toastBanner">
+      <span id="toastText"></span>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

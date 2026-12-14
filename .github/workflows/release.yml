@@ -1,0 +1,105 @@
+name: Build & Auto-Release HMW RecordSilent (Windows x64)
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine release version & check if release needed
+        id: meta
+        shell: pwsh
+        run: |
+          $pkg = Get-Content -Raw -Path "package.json" | ConvertFrom-Json
+          $ver = $pkg.version
+          $tag = "v$ver"
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+          if ($env:GITHUB_EVENT_NAME -eq "workflow_dispatch" -or $env:GITHUB_REF_TYPE -eq "tag") {
+            "should_release=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            Write-Host "Release triggered explicitly for $tag"
+          } else {
+            $existingTag = git tag -l $tag
+            if ([string]::IsNullOrWhiteSpace($existingTag)) {
+              "should_release=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              Write-Host "New version detected ($tag) — will build & publish release automatically!"
+            } else {
+              "should_release=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+              Write-Host "Tag $tag already exists. Bump version in package.json to trigger a new release."
+            }
+          }
+
+      - name: Setup Node.js 24
+        if: steps.meta.outputs.should_release == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        if: steps.meta.outputs.should_release == 'true'
+        run: npm ci
+
+      - name: Run syntax & integrity checks
+        if: steps.meta.outputs.should_release == 'true'
+        run: npm run syntaxcheck
+
+      - name: Build & Package Windows Setup Installer + Portable .exe + Microsoft Store .appx
+        if: steps.meta.outputs.should_release == 'true'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MS_STORE_IDENTITY_NAME: ${{ vars.MS_STORE_IDENTITY_NAME }}
+          MS_STORE_PUBLISHER: ${{ vars.MS_STORE_PUBLISHER }}
+          MS_STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.MS_STORE_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          npm run package:win
+          npm run package:store
+
+      - name: Generate cryptographic SHA256SUMS.txt for release artifacts
+        if: steps.meta.outputs.should_release == 'true'
+        shell: pwsh
+        run: |
+          $lines = Get-ChildItem -Path "release" -File |
+            Where-Object { $_.Name -match '^HMW-RecordSilent-.*\.(exe|appx)$' } |
+            Sort-Object Name |
+            ForEach-Object {
+              $h = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              "$h  $($_.Name)"
+            }
+          $lines | Set-Content -Path "release/SHA256SUMS.txt" -Encoding utf8
+          Get-Content "release/SHA256SUMS.txt"
+
+      - name: Publish GitHub Release & Attach Setup + Portable .exe + Store .appx
+        if: steps.meta.outputs.should_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: HMW RecordSilent v${{ steps.meta.outputs.version }} (Windows x64)
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            release/HMW-RecordSilent-*-Setup.exe
+            release/HMW-RecordSilent-*-Portable.exe
+            release/HMW-RecordSilent-*-Store.appx
+            release/SHA256SUMS.txt

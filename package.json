@@ -1,0 +1,118 @@
+{
+  "name": "hmw-recordsilent",
+  "productName": "HMW RecordSilent",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "HMW RecordSilent — Offline Background & Lock-Screen Camera Recorder by HMW Projects",
+  "author": "HMW Projects",
+  "homepage": "https://github.com/cichil/HMW-RecordSilent",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cichil/HMW-RecordSilent.git"
+  },
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "syntaxcheck": "node --check src/main.js && node --check src/preload.js && node --check src/updateService.js && node --check src/renderer/app.js",
+    "test": "electron . --self-test",
+    "icons": "node scripts/generate-icons.cjs",
+    "package:dir": "electron-builder --dir",
+    "package:win": "electron-builder --win nsis portable",
+    "package:win:setup": "electron-builder --win nsis",
+    "package:win:portable": "electron-builder --win portable",
+    "package:store": "node scripts/package-store.mjs",
+    "version:patch": "npm version patch -m \"Release v%s\"",
+    "version:minor": "npm version minor -m \"Release v%s\"",
+    "version:major": "npm version major -m \"Release v%s\""
+  },
+  "keywords": [
+    "hmw-projects",
+    "camera",
+    "recorder",
+    "background",
+    "lock-screen",
+    "electron",
+    "windows"
+  ],
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.hmwprojects.recordsilent",
+    "productName": "HMW RecordSilent",
+    "copyright": "Copyright © 2026 HMW Projects",
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US",
+      "id"
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
+    "afterPack": "scripts/afterPack.cjs",
+    "files": [
+      "src/**/*",
+      "resources/icon.ico",
+      "resources/icon.png",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/icon.ico",
+        "to": "icon.ico"
+      }
+    ],
+    "directories": {
+      "buildResources": "resources",
+      "output": "release"
+    },
+    "win": {
+      "icon": "resources/icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "differentialPackage": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "HMW RecordSilent",
+      "installerIcon": "resources/icon.ico",
+      "uninstallerIcon": "resources/icon.ico",
+      "installerHeaderIcon": "resources/icon.ico",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "HMW-RecordSilent-${version}-Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "HMW-RecordSilent-${version}-Portable.${ext}"
+    },
+    "appx": {
+      "applicationId": "HMWProjects.HMWRecordSilent",
+      "identityName": "HMWProjects.HMWRecordSilent",
+      "publisher": "CN=CBA98690-EA0B-47EC-9B22-2B3F48894DFC",
+      "publisherDisplayName": "HMW Projects",
+      "displayName": "HMW RecordSilent",
+      "backgroundColor": "#15161b",
+      "languages": [
+        "id-ID",
+        "en-US"
+      ],
+      "showNameOnTiles": false,
+      "setBuildNumber": false,
+      "artifactName": "HMW-RecordSilent-${version}-Store.${ext}"
+    }
+  }
+}

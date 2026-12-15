@@ -14,6 +14,8 @@ const {
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
+const { pathToFileURL } = require('url');
 const zlib = require('zlib');
 const { execFile } = require('child_process');
 const {
@@ -537,6 +539,11 @@ function createMainWindow() {
 }
 
 function runAutomatedSelfTest() {
+  setTimeout(() => {
+    console.error('SELF_TEST_HARD_TIMEOUT');
+    process.exit(2);
+  }, 18000).unref();
+
   const rendererErrors = [];
   mainWindow.webContents.on('console-message', (_e, level, message) => {
     if (level >= 3) {
@@ -556,9 +563,13 @@ function runAutomatedSelfTest() {
           document.getElementById('btnThemeToggle').click();
 
           const sel = document.getElementById('cameraSelect');
+          for (let i = 0; i < 40; i++) {
+            if (sel.querySelector('option[value="__virtual_test_camera__"]')) break;
+            await new Promise(r => setTimeout(r, 100));
+          }
           sel.value = '__virtual_test_camera__';
           sel.dispatchEvent(new Event('change'));
-          await new Promise(r => setTimeout(r, 400));
+          await new Promise(r => setTimeout(r, 450));
           document.getElementById('btnRecordToggle').click();
 
           return {
@@ -587,18 +598,68 @@ function runAutomatedSelfTest() {
       `);
       await new Promise((r) => setTimeout(r, 900));
 
+      // Test 1: Direct playback of newly recorded file via clicking top .rec-card-item
+      const newFilePlayback = await mainWindow.webContents.executeJavaScript(`
+        (async () => {
+          const topCard = document.querySelector('.rec-card-item');
+          if (!topCard) return { ok: false, reason: 'no_card' };
+          topCard.click();
+          await new Promise(r => setTimeout(r, 950));
+          const v = document.getElementById('builtinVideoPlayer');
+          const res = {
+            ok: v.readyState >= 2 && v.videoWidth > 0 && !v.error,
+            readyState: v.readyState,
+            width: v.videoWidth,
+            height: v.videoHeight,
+            duration: v.duration,
+            totalLabel: document.getElementById('playerTotalTime').textContent,
+            err: v.error ? v.error.message : null
+          };
+          document.getElementById('btnClosePlayerModal').click();
+          return res;
+        })()
+      `);
+
+      // Test 2: If there is another existing user recording (e.g. .webm), verify it plays too (read-only!)
+      const existingWebmPlayback = await mainWindow.webContents.executeJavaScript(`
+        (async () => {
+          const cards = document.querySelectorAll('.rec-card-item');
+          if (cards.length < 2) return { skipped: true, ok: true };
+          cards[1].click();
+          await new Promise(r => setTimeout(r, 950));
+          const v = document.getElementById('builtinVideoPlayer');
+          const res = {
+            ok: v.readyState >= 2 && v.videoWidth > 0 && !v.error,
+            title: document.getElementById('playerTitleText').textContent,
+            readyState: v.readyState,
+            width: v.videoWidth,
+            height: v.videoHeight,
+            duration: v.duration,
+            totalLabel: document.getElementById('playerTotalTime').textContent,
+            err: v.error ? v.error.message : null
+          };
+          document.getElementById('btnClosePlayerModal').click();
+          return res;
+        })()
+      `);
+
+      await new Promise((r) => setTimeout(r, 250));
+
       let fileSizeOnDisk = 0;
       let magicHex = '';
       if (savedPath && fs.existsSync(savedPath)) {
         const stat = fs.statSync(savedPath);
         fileSizeOnDisk = stat.size;
-        const headerBuf = Buffer.alloc(4);
+        const headerBuf = Buffer.alloc(8);
         const rfd = fs.openSync(savedPath, 'r');
-        fs.readSync(rfd, headerBuf, 0, 4, 0);
+        fs.readSync(rfd, headerBuf, 0, 8, 0);
         fs.closeSync(rfd);
         magicHex = headerBuf.toString('hex');
         fs.unlinkSync(savedPath);
       }
+
+      const validContainer =
+        magicHex.startsWith('1a45dfa3') || magicHex.slice(8, 16) === '66747970';
 
       const passed =
         trayIconValid &&
@@ -607,7 +668,9 @@ function runAutomatedSelfTest() {
         brandingCheck.themeBefore !== brandingCheck.themeAfter &&
         bytesWhileHidden > bytesBeforeHide &&
         fileSizeOnDisk > 5000 &&
-        magicHex === '1a45dfa3' &&
+        validContainer &&
+        newFilePlayback.ok &&
+        existingWebmPlayback.ok &&
         rendererErrors.length === 0;
 
       console.log('SELF_TEST_RESULT:', JSON.stringify({
@@ -620,6 +683,8 @@ function runAutomatedSelfTest() {
         bytesGainedWhileHidden: bytesWhileHidden - bytesBeforeHide,
         fileSizeOnDisk,
         magicHex,
+        newFilePlayback,
+        existingWebmPlayback,
         rendererErrors
       }));
 
@@ -636,7 +701,12 @@ function runAutomatedSelfTest() {
 // ============================================================================
 // Single Instance Lock & Lifecycle
 // ============================================================================
-const gotSingleLock = app.requestSingleInstanceLock();
+const isSelfTestMode = process.argv.includes('--self-test');
+if (isSelfTestMode) {
+  app.setPath('userData', path.join(os.tmpdir(), `hmw-recordsilent-selftest-${process.pid}`));
+}
+
+const gotSingleLock = isSelfTestMode ? true : app.requestSingleInstanceLock();
 if (!gotSingleLock) {
   app.quit();
 } else {
@@ -863,7 +933,17 @@ ipcMain.handle('recording:stop', (event) => {
     durationMs: recordingSession.startedAt ? Date.now() - recordingSession.startedAt : 0
   };
 
+  const closedPath = recordingSession.filePath;
+  const written = recordingSession.bytesWritten;
   closeRecordingFileSafe();
+
+  // Never leave behind an empty 0-byte file if stopped immediately or encoder failed
+  if (closedPath && written === 0 && fs.existsSync(closedPath)) {
+    try {
+      fs.unlinkSync(closedPath);
+    } catch (_) {}
+  }
+
   recordingSession.active = false;
   recordingSession.paused = false;
   recordingSession.startedAt = null;
@@ -893,6 +973,7 @@ ipcMain.handle('recordings:list', (event) => {
         modifiedAt: stat.mtimeMs
       };
     })
+    .filter((item) => item.sizeBytes > 128)
     .sort((a, b) => b.modifiedAt - a.modifiedAt)
     .slice(0, 30);
 
@@ -911,13 +992,75 @@ ipcMain.handle('recordings:delete', (event, filePath) => {
   return { ok: false };
 });
 
+function estimateWebmDurationSec(filePath, fileSize) {
+  if (!/\.webm$/i.test(filePath) || fileSize < 64) return 0;
+  try {
+    const readLen = Math.min(fileSize, 512 * 1024);
+    const buf = Buffer.alloc(readLen);
+    const fd = fs.openSync(filePath, 'r');
+    fs.readSync(fd, buf, 0, readLen, fileSize - readLen);
+    fs.closeSync(fd);
+
+    let lastClusterPos = -1;
+    for (let i = buf.length - 16; i >= 0; i--) {
+      if (buf[i] === 0x1f && buf[i + 1] === 0x43 && buf[i + 2] === 0xb6 && buf[i + 3] === 0x75) {
+        lastClusterPos = i;
+        break;
+      }
+    }
+    if (lastClusterPos < 0) return 0;
+
+    let clusterMs = 0;
+    for (let j = lastClusterPos + 4; j < Math.min(buf.length - 6, lastClusterPos + 20); j++) {
+      if (buf[j] === 0xe7) {
+        const len = buf[j + 1] & 0x7f;
+        if (len >= 1 && len <= 4) {
+          for (let k = 0; k < len; k++) {
+            clusterMs = clusterMs * 256 + buf[j + 2 + k];
+          }
+          break;
+        }
+      }
+    }
+    // Add ~1.0s tail estimate for blocks inside final cluster
+    return clusterMs > 0 ? Math.max(1, (clusterMs + 900) / 1000) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+ipcMain.handle('recordings:play-url', (event, filePath) => {
+  assertTrustedIpcSender(event);
+  if (!filePath || typeof filePath !== 'string') {
+    return { ok: false, error: 'Path file kosong.' };
+  }
+  const resolved = path.resolve(filePath);
+  if (!fs.existsSync(resolved)) {
+    return { ok: false, error: 'File rekaman tidak ditemukan di disk.' };
+  }
+  const stat = fs.statSync(resolved);
+  const estimatedDurationSec = estimateWebmDurationSec(resolved, stat.size);
+  return {
+    ok: true,
+    fileUrl: pathToFileURL(resolved).href,
+    fileName: path.basename(resolved),
+    filePath: resolved,
+    sizeBytes: stat.size,
+    modifiedAt: stat.mtimeMs,
+    estimatedDurationSec
+  };
+});
+
 ipcMain.handle('shell:open-file', async (event, filePath) => {
   assertTrustedIpcSender(event);
   if (filePath && fs.existsSync(filePath)) {
-    await shell.openPath(filePath);
+    const errMessage = await shell.openPath(filePath);
+    if (errMessage) {
+      return { ok: false, error: errMessage };
+    }
     return { ok: true };
   }
-  return { ok: false };
+  return { ok: false, error: 'File tidak ditemukan.' };
 });
 
 ipcMain.handle('shell:show-in-folder', (event, filePath) => {

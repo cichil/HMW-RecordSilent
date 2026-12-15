@@ -116,7 +116,32 @@
     btnLaterUpdateCard: document.getElementById('btnLaterUpdateCard'),
 
     toastBanner: document.getElementById('toastBanner'),
-    toastText: document.getElementById('toastText')
+    toastText: document.getElementById('toastText'),
+    toastActionBtn: document.getElementById('toastActionBtn'),
+
+    playerModalBackdrop: document.getElementById('playerModalBackdrop'),
+    playerTitleText: document.getElementById('playerTitleText'),
+    playerMetaText: document.getElementById('playerMetaText'),
+    btnClosePlayerModal: document.getElementById('btnClosePlayerModal'),
+    playerVideoWrap: document.getElementById('playerVideoWrap'),
+    builtinVideoPlayer: document.getElementById('builtinVideoPlayer'),
+    playerCurrentTime: document.getElementById('playerCurrentTime'),
+    playerTotalTime: document.getElementById('playerTotalTime'),
+    playerSeekSlider: document.getElementById('playerSeekSlider'),
+    btnPlayerPlayPause: document.getElementById('btnPlayerPlayPause'),
+    playerPlayPauseLabel: document.getElementById('playerPlayPauseLabel'),
+    btnPlayerRewind: document.getElementById('btnPlayerRewind'),
+    btnPlayerForward: document.getElementById('btnPlayerForward'),
+    btnPlayerMute: document.getElementById('btnPlayerMute'),
+    playerMuteIcon: document.getElementById('playerMuteIcon'),
+    playerVolumeSlider: document.getElementById('playerVolumeSlider'),
+    playerSpeedSelect: document.getElementById('playerSpeedSelect'),
+    btnPlayerFullscreen: document.getElementById('btnPlayerFullscreen'),
+    btnPlayerPrev: document.getElementById('btnPlayerPrev'),
+    btnPlayerNext: document.getElementById('btnPlayerNext'),
+    btnPlayerShowFolder: document.getElementById('btnPlayerShowFolder'),
+    btnPlayerOpenExternal: document.getElementById('btnPlayerOpenExternal'),
+    btnPlayerDone: document.getElementById('btnPlayerDone')
   };
 
   // Runtime State
@@ -162,7 +187,15 @@
     updateProgress: null,
     updateDownloadedPath: null,
     updateError: null,
-    updateCardDismissed: false
+    updateCardDismissed: false,
+
+    // Built-in Player State
+    cameraInitSeq: 0,
+    recordingsCache: [],
+    playerCurrentPath: null,
+    playerDurationSec: 0,
+    playerIsProbingDuration: false,
+    playerIsScrubbing: false
   };
 
   // ============================================================================
@@ -183,9 +216,31 @@
     return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
   }
 
-  function showToast(msg, durationMs = 2600) {
+  function formatShortTime(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return '00:00';
+    const total = Math.floor(sec);
+    const h = Math.floor(total / 3600);
+    const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
+    const s = String(total % 60).padStart(2, '0');
+    return h > 0 ? `${String(h).padStart(2, '0')}:${m}:${s}` : `${m}:${s}`;
+  }
+
+  function showToast(msg, durationMs = 2800, action = null) {
     if (state.toastTimer) clearTimeout(state.toastTimer);
     el.toastText.textContent = msg;
+
+    if (action && action.label && typeof action.onClick === 'function') {
+      el.toastActionBtn.textContent = action.label;
+      el.toastActionBtn.onclick = () => {
+        el.toastBanner.classList.add('hidden');
+        action.onClick();
+      };
+      el.toastActionBtn.classList.remove('hidden');
+    } else {
+      el.toastActionBtn.classList.add('hidden');
+      el.toastActionBtn.onclick = null;
+    }
+
     el.toastBanner.classList.remove('hidden');
     state.toastTimer = setTimeout(() => {
       el.toastBanner.classList.add('hidden');
@@ -225,9 +280,12 @@
       'webm-vp9': withAudio
         ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
         : ['video/webm;codecs=vp9', 'video/webm'],
+      'webm-h264': withAudio
+        ? ['video/webm;codecs=h264,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+        : ['video/webm;codecs=h264', 'video/webm;codecs=vp8', 'video/webm'],
       'mp4-h264': withAudio
-        ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=h264,opus', 'video/webm']
-        : ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=h264', 'video/webm']
+        ? ['video/webm;codecs=h264,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+        : ['video/webm;codecs=h264', 'video/webm;codecs=vp8', 'video/webm']
     };
 
     const list = candidatesByKey[formatKey] || candidatesByKey['webm-vp8'];
@@ -336,27 +394,8 @@
     const intervalId = setInterval(drawFrame, Math.max(16, Math.round(1000 / fps)));
     const stream = canvas.captureStream(fps);
 
-    let oscAudioCtx = null;
-    if (includeAudio) {
-      try {
-        oscAudioCtx = new AudioContext();
-        const dest = oscAudioCtx.createMediaStreamDestination();
-        const osc = oscAudioCtx.createOscillator();
-        const gain = oscAudioCtx.createGain();
-        gain.gain.value = 0.002;
-        osc.connect(gain);
-        gain.connect(dest);
-        osc.start();
-        const audioTrack = dest.stream.getAudioTracks()[0];
-        if (audioTrack) stream.addTrack(audioTrack);
-      } catch (_) {}
-    }
-
     const cleanup = () => {
       clearInterval(intervalId);
-      if (oscAudioCtx) {
-        oscAudioCtx.close().catch(() => {});
-      }
     };
 
     return { stream, cleanup };
@@ -422,12 +461,27 @@
     const prevCam = el.cameraSelect.value;
     const prevMic = el.micSelect.value;
 
+    // Ensure Virtual Camera option is always present immediately even while Windows probes USB devices
+    if (el.cameraSelect.options.length === 0) {
+      const virtInit = document.createElement('option');
+      virtInit.value = VIRTUAL_CAM_ID;
+      virtInit.textContent = 'Kamera Virtual (Uji Coba Lock/BG)';
+      el.cameraSelect.appendChild(virtInit);
+    }
+
     let devices = [];
     try {
-      devices = await navigator.mediaDevices.enumerateDevices();
+      devices = await Promise.race([
+        navigator.mediaDevices.enumerateDevices(),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Waktu pindai USB kamera habis (kamera sedang dipakai aplikasi lain)')), 4500)
+        )
+      ]);
     } catch (err) {
-      logEvent(`Gagal membaca daftar perangkat: ${err.message}`, 'warn');
+      logEvent(`Info perangkat: ${err.message}`, 'warn');
     }
+
+    const currentCamAfterAwait = el.cameraSelect.value || prevCam;
 
     const cameras = devices.filter((d) => d.kind === 'videoinput');
     const mics = devices.filter((d) => d.kind === 'audioinput');
@@ -452,8 +506,8 @@
     virtOpt.textContent = 'Kamera Virtual (Uji Coba Lock/BG)';
     el.cameraSelect.appendChild(virtOpt);
 
-    if (prevCam && Array.from(el.cameraSelect.options).some((o) => o.value === prevCam)) {
-      el.cameraSelect.value = prevCam;
+    if (currentCamAfterAwait && Array.from(el.cameraSelect.options).some((o) => o.value === currentCamAfterAwait)) {
+      el.cameraSelect.value = currentCamAfterAwait;
     } else if (cameras.length > 0) {
       el.cameraSelect.value = cameras[0].deviceId;
     } else {
@@ -497,6 +551,7 @@
   async function initCameraStream({ preferVirtual = false } = {}) {
     if (state.isRecording) return false;
 
+    const mySeq = ++state.cameraInitSeq;
     stopCurrentStream();
     el.noCameraOverlay.classList.add('hidden');
 
@@ -508,6 +563,7 @@
 
     if (!selectedCamId && !preferVirtual) {
       const { cameras } = await enumerateDevicesList();
+      if (mySeq !== state.cameraInitSeq) return false;
       selectedCamId = cameras.length > 0 ? cameras[0].deviceId : '';
     }
 
@@ -543,6 +599,7 @@
           audio: audioConstraints
         });
       } catch (firstErr) {
+        if (mySeq !== state.cameraInitSeq) return false;
         if (wantAudio) {
           logEvent(`Mikrofon tidak tersedia (${firstErr.name}), membuka kamera tanpa mikrofon...`, 'warn');
           stream = await navigator.mediaDevices.getUserMedia({
@@ -552,6 +609,11 @@
         } else {
           stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
         }
+      }
+
+      if (mySeq !== state.cameraInitSeq) {
+        stream.getTracks().forEach((t) => t.stop());
+        return false;
       }
 
       state.activeStream = stream;
@@ -575,6 +637,7 @@
       logEvent(`Kamera aktif: ${vTrack ? vTrack.label : 'Webcam'} (${actualW}×${actualH} @ ${actualFps}fps)`, 'success');
       return true;
     } catch (err) {
+      if (mySeq !== state.cameraInitSeq) return false;
       el.streamSpecDisplay.textContent = 'Kamera Off';
       el.noCameraOverlay.classList.remove('hidden');
       el.noCameraTitle.textContent = 'Kamera Fisik Tidak Terdeteksi';
@@ -694,6 +757,34 @@
 
     recorder.start(1000);
 
+    // Watchdog: if microphone audio driver stalls WebmMuxer (0 bytes after 2.4s), auto-fallback to video-only stream
+    if (hasAudioTrack) {
+      setTimeout(() => {
+        if (
+          state.isRecording &&
+          !state.isPaused &&
+          state.mediaRecorder === recorder &&
+          state.bytesWrittenTotal === 0
+        ) {
+          logEvent('Sinyal mikrofon tertahan — beralih otomatis ke rekaman video tanpa audio agar file tetap tersimpan.', 'warn');
+          const videoOnlyStream = new MediaStream(state.activeStream.getVideoTracks());
+          try {
+            recorder.stop();
+          } catch {}
+          const fallbackMime = resolveRecorderMime(el.formatSelect.value, false).mimeType;
+          let fbRec;
+          try {
+            fbRec = new MediaRecorder(videoOnlyStream, { mimeType: fallbackMime, videoBitsPerSecond: 2_500_000 });
+          } catch {
+            fbRec = new MediaRecorder(videoOnlyStream);
+          }
+          fbRec.ondataavailable = recorder.ondataavailable;
+          state.mediaRecorder = fbRec;
+          fbRec.start(1000);
+        }
+      }, 2400);
+    }
+
     startRecordingTimerLoop();
     updateRecordingUI();
     syncPreviewRenderingState();
@@ -751,7 +842,16 @@
     syncPreviewRenderingState();
     await refreshRecordingsList();
 
-    showToast(`Rekaman disimpan (${formatBytes(summary.bytesWritten)})`);
+    showToast(
+      `Rekaman disimpan (${formatBytes(summary.bytesWritten)})`,
+      5500,
+      summary.filePath
+        ? {
+            label: '▶ Putar Sekarang',
+            onClick: () => openBuiltinVideoPlayer(summary.filePath)
+          }
+        : null
+    );
     logEvent(`Selesai & tersimpan (${formatBytes(summary.bytesWritten)}): ${summary.filePath}`, 'success');
   }
 
@@ -897,10 +997,11 @@
 
   async function refreshRecordingsList() {
     const files = await recordSilentAPI.listRecordings();
+    state.recordingsCache = Array.isArray(files) ? files : [];
     el.recordingsList.innerHTML = '';
-    el.recCountBadge.textContent = String(files ? files.length : 0);
+    el.recCountBadge.textContent = String(state.recordingsCache.length);
 
-    if (!files || files.length === 0) {
+    if (state.recordingsCache.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-state';
       empty.textContent = 'Belum ada rekaman tersimpan.';
@@ -910,10 +1011,11 @@
 
     const chipThemes = ['sky', 'mint', 'peach'];
 
-    files.forEach((f, idx) => {
+    state.recordingsCache.forEach((f, idx) => {
       const item = document.createElement('div');
       item.className = 'rec-card-item';
-      item.addEventListener('click', () => recordSilentAPI.openFile(f.path));
+      item.title = 'Klik untuk memutar langsung di dalam aplikasi';
+      item.addEventListener('click', () => openBuiltinVideoPlayer(f.path));
 
       const chip = document.createElement('div');
       chip.className = `rec-chip-icon ${chipThemes[idx % 3]}`;
@@ -960,6 +1062,9 @@
       btnDel.textContent = '✕';
       btnDel.addEventListener('click', async (e) => {
         e.stopPropagation();
+        if (state.playerCurrentPath === f.path) {
+          closeBuiltinVideoPlayer();
+        }
         const res = await recordSilentAPI.deleteRecording(f.path);
         if (res && res.ok) {
           showToast(`Dihapus: ${f.name}`);
@@ -974,6 +1079,225 @@
       item.appendChild(meta);
       item.appendChild(actions);
       el.recordingsList.appendChild(item);
+    });
+  }
+
+  // ============================================================================
+  // Built-in Video Player (Plays Both .webm & .mp4 Directly Inside App!)
+  // ============================================================================
+  function syncPlayerNavButtons() {
+    const idx = state.recordingsCache.findIndex((r) => r.path === state.playerCurrentPath);
+    el.btnPlayerPrev.disabled = idx <= 0;
+    el.btnPlayerNext.disabled = idx < 0 || idx >= state.recordingsCache.length - 1;
+  }
+
+  async function openBuiltinVideoPlayer(filePath) {
+    if (!filePath) return;
+    const info = await recordSilentAPI.getRecordingPlayUrl(filePath);
+    if (!info || !info.ok) {
+      showToast(info && info.error ? info.error : 'Gagal memuat file rekaman');
+      return;
+    }
+
+    state.playerCurrentPath = info.filePath;
+    state.playerDurationSec = info.estimatedDurationSec > 0 ? info.estimatedDurationSec : 0;
+    state.playerIsProbingDuration = false;
+    state.playerIsScrubbing = false;
+
+    el.playerTitleText.textContent = info.fileName;
+    el.playerTitleText.title = info.filePath;
+    const dateStr = new Date(info.modifiedAt).toLocaleString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    el.playerMetaText.textContent = `${formatBytes(info.sizeBytes)} • ${dateStr}`;
+
+    el.playerCurrentTime.textContent = '00:00';
+    el.playerTotalTime.textContent = state.playerDurationSec > 0
+      ? formatShortTime(state.playerDurationSec)
+      : '--:--';
+    el.playerSeekSlider.value = '0';
+    el.playerPlayPauseLabel.textContent = '⏸ Jeda';
+
+    syncPlayerNavButtons();
+    el.playerModalBackdrop.classList.remove('hidden');
+
+    const v = el.builtinVideoPlayer;
+    v.pause();
+    v.playbackRate = Number(el.playerSpeedSelect.value) || 1;
+    v.src = info.fileUrl;
+    v.load();
+  }
+
+  function closeBuiltinVideoPlayer() {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+    const v = el.builtinVideoPlayer;
+    v.pause();
+    v.removeAttribute('src');
+    v.load();
+    state.playerCurrentPath = null;
+    state.playerIsProbingDuration = false;
+    el.playerModalBackdrop.classList.add('hidden');
+  }
+
+  function togglePlayerPlayPause() {
+    const v = el.builtinVideoPlayer;
+    if (!state.playerCurrentPath) return;
+    if (v.paused || v.ended) {
+      v.play().catch(() => {});
+    } else {
+      v.pause();
+    }
+  }
+
+  function stepPlayerRecording(delta) {
+    const idx = state.recordingsCache.findIndex((r) => r.path === state.playerCurrentPath);
+    const next = state.recordingsCache[idx + delta];
+    if (next) {
+      openBuiltinVideoPlayer(next.path);
+    }
+  }
+
+  function bindBuiltinPlayerEvents() {
+    const v = el.builtinVideoPlayer;
+
+    v.addEventListener('loadedmetadata', () => {
+      const resTag = v.videoWidth && v.videoHeight ? ` • ${v.videoWidth}×${v.videoHeight}` : '';
+      if (resTag && !el.playerMetaText.textContent.includes('×')) {
+        el.playerMetaText.textContent += resTag;
+      }
+
+      if (Number.isFinite(v.duration) && v.duration > 0 && v.duration < 1e9) {
+        state.playerDurationSec = v.duration;
+        el.playerTotalTime.textContent = formatShortTime(v.duration);
+      }
+      v.playbackRate = Number(el.playerSpeedSelect.value) || 1;
+      v.play().catch(() => {});
+    });
+
+    v.addEventListener('durationchange', () => {
+      if (!state.playerIsProbingDuration && Number.isFinite(v.duration) && v.duration > 0 && v.duration < 1e9) {
+        state.playerDurationSec = v.duration;
+        el.playerTotalTime.textContent = formatShortTime(v.duration);
+      }
+    });
+
+    v.addEventListener('timeupdate', () => {
+      if (state.playerIsProbingDuration || state.playerIsScrubbing) return;
+      const cur = v.currentTime || 0;
+      if (cur > state.playerDurationSec && cur < 1e9) {
+        state.playerDurationSec = cur;
+        el.playerTotalTime.textContent = formatShortTime(cur);
+      }
+      el.playerCurrentTime.textContent = formatShortTime(cur);
+      if (state.playerDurationSec > 0) {
+        const ratio = Math.min(1, Math.max(0, cur / state.playerDurationSec));
+        el.playerSeekSlider.value = String(Math.round(ratio * 1000));
+      }
+    });
+
+    v.addEventListener('play', () => {
+      el.playerPlayPauseLabel.textContent = '⏸ Jeda';
+    });
+
+    v.addEventListener('pause', () => {
+      if (!state.playerIsProbingDuration) {
+        el.playerPlayPauseLabel.textContent = '▶ Putar';
+      }
+    });
+
+    v.addEventListener('ended', () => {
+      el.playerPlayPauseLabel.textContent = '↻ Putar Ulang';
+      el.playerSeekSlider.value = '1000';
+    });
+
+    v.addEventListener('error', () => {
+      showToast('Gagal mendekode file video ini.');
+    });
+
+    v.addEventListener('click', togglePlayerPlayPause);
+    v.addEventListener('dblclick', () => el.btnPlayerFullscreen.click());
+
+    el.btnPlayerPlayPause.addEventListener('click', togglePlayerPlayPause);
+
+    el.btnPlayerRewind.addEventListener('click', () => {
+      v.currentTime = Math.max(0, (v.currentTime || 0) - 5);
+    });
+
+    el.btnPlayerForward.addEventListener('click', () => {
+      const cap = state.playerDurationSec > 0 ? state.playerDurationSec : (v.currentTime || 0) + 5;
+      v.currentTime = Math.min(cap, (v.currentTime || 0) + 5);
+    });
+
+    el.playerSeekSlider.addEventListener('input', () => {
+      state.playerIsScrubbing = true;
+      if (state.playerDurationSec > 0) {
+        const previewSec = (Number(el.playerSeekSlider.value) / 1000) * state.playerDurationSec;
+        el.playerCurrentTime.textContent = formatShortTime(previewSec);
+      }
+    });
+
+    el.playerSeekSlider.addEventListener('change', () => {
+      if (state.playerDurationSec > 0) {
+        v.currentTime = (Number(el.playerSeekSlider.value) / 1000) * state.playerDurationSec;
+      }
+      state.playerIsScrubbing = false;
+    });
+
+    el.btnPlayerMute.addEventListener('click', () => {
+      v.muted = !v.muted;
+      el.playerMuteIcon.textContent = v.muted || v.volume === 0 ? '🔇' : '🔊';
+    });
+
+    el.playerVolumeSlider.addEventListener('input', () => {
+      v.volume = Number(el.playerVolumeSlider.value);
+      v.muted = v.volume === 0;
+      el.playerMuteIcon.textContent = v.muted ? '🔇' : '🔊';
+    });
+
+    el.playerSpeedSelect.addEventListener('change', () => {
+      v.playbackRate = Number(el.playerSpeedSelect.value) || 1;
+    });
+
+    el.btnPlayerFullscreen.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        el.playerVideoWrap.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    el.btnPlayerPrev.addEventListener('click', () => stepPlayerRecording(-1));
+    el.btnPlayerNext.addEventListener('click', () => stepPlayerRecording(1));
+
+    el.btnPlayerShowFolder.addEventListener('click', () => {
+      if (state.playerCurrentPath) {
+        recordSilentAPI.showInFolder(state.playerCurrentPath);
+      }
+    });
+
+    el.btnPlayerOpenExternal.addEventListener('click', async () => {
+      if (!state.playerCurrentPath) return;
+      v.pause();
+      const res = await recordSilentAPI.openFileExternal(state.playerCurrentPath);
+      if (!res || !res.ok) {
+        const ext = state.playerCurrentPath.split('.').pop().toUpperCase();
+        showToast(
+          `Windows belum memiliki aplikasi eksternal untuk .${ext} — silakan tonton langsung di pemutar bawaan ini.`,
+          4500
+        );
+      }
+    });
+
+    el.btnClosePlayerModal.addEventListener('click', closeBuiltinVideoPlayer);
+    el.btnPlayerDone.addEventListener('click', closeBuiltinVideoPlayer);
+    el.playerModalBackdrop.addEventListener('click', (e) => {
+      if (e.target === el.playerModalBackdrop) closeBuiltinVideoPlayer();
     });
   }
 
@@ -1043,6 +1367,21 @@
           await enumerateDevicesList();
           el.cameraSelect.value = VIRTUAL_CAM_ID;
           initCameraStream({ preferVirtual: true });
+        }
+      },
+      {
+        title: 'Putar Hasil Rekaman Terakhir',
+        desc: state.recordingsCache.length > 0
+          ? `Tonton langsung: ${state.recordingsCache[0].name}`
+          : 'Belum ada rekaman tersimpan',
+        kbd: 'Play',
+        chip: 'sky',
+        run: () => {
+          if (state.recordingsCache.length > 0) {
+            openBuiltinVideoPlayer(state.recordingsCache[0].path);
+          } else {
+            showToast('Belum ada hasil rekaman untuk diputar');
+          }
         }
       },
       {
@@ -1577,6 +1916,19 @@
             chosen.run();
           }
         }
+      } else if (!el.playerModalBackdrop.classList.contains('hidden')) {
+        if (e.key === 'Escape') {
+          closeBuiltinVideoPlayer();
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          togglePlayerPlayPause();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          el.btnPlayerRewind.click();
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          el.btnPlayerForward.click();
+        }
       } else if (e.key === 'Escape') {
         el.aboutModalBackdrop.classList.add('hidden');
         if (!state.updateDownloading) {
@@ -1831,7 +2183,9 @@
 
     el.resolutionSelect.value = state.config.resolution || '1280x720';
     el.fpsSelect.value = String(state.config.fps || 30);
-    el.formatSelect.value = state.config.format || 'webm-vp8';
+    el.formatSelect.value = ['webm-vp8', 'webm-vp9', 'webm-h264'].includes(state.config.format)
+      ? state.config.format
+      : 'webm-vp8';
     el.splitSelect.value = String(state.config.splitMinutes || 0);
     el.chkRecordAudio.checked = state.config.recordAudio !== false;
     el.chkMinimizeOnClose.checked = state.config.minimizeToTrayOnClose !== false;
@@ -1846,6 +2200,7 @@
     el.outputDirDisplay.title = state.config.outputDir;
 
     bindEvents();
+    bindBuiltinPlayerEvents();
     syncPanelsVisibility();
     updateRecordingUI();
     updateSessionBadge();
@@ -1854,7 +2209,9 @@
     logEvent('HMW RecordSilent (HMW Projects) siap digunakan.', 'info');
 
     await enumerateDevicesList();
-    await initCameraStream({ preferVirtual: false });
+    if (state.cameraInitSeq === 0) {
+      await initCameraStream({ preferVirtual: false });
+    }
 
     // Background silent auto-update check 3.5 seconds after startup
     if (state.config.autoCheckUpdates !== false) {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:;"
+    content="default-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' file: blob: data:;"
   />
   <link rel="icon" type="image/png" href="./assets/hmw-icon.png" />
   <title>HMW RecordSilent — by HMW Projects</title>
@@ -366,9 +366,9 @@
           <div class="prop-field">
             <label class="prop-label" for="formatSelect">Format &amp; Encoder</label>
             <select class="prop-select" id="formatSelect">
-              <option value="webm-vp8">WebM VP8 (Stabil Saat Lock)</option>
+              <option value="webm-vp8" selected>WebM VP8 (Stabil Saat Lock — Direkomendasikan)</option>
               <option value="webm-vp9">WebM VP9 (Kualitas Tinggi)</option>
-              <option value="mp4-h264">MP4 H.264 (Universal)</option>
+              <option value="webm-h264">WebM H.264 (Akselerasi Cepat)</option>
             </select>
           </div>
 
@@ -574,9 +574,113 @@
       </div>
     </div>
 
+    <!-- Built-in Video Player Modal (.modal-card Glassmorphism Theater) -->
+    <div class="modal-overlay hidden" id="playerModalBackdrop">
+      <div class="modal-card player-modal-card grain">
+        <div class="modal-header">
+          <div style="display: flex; align-items: center; gap: 11px; min-width: 0;">
+            <span class="popover-icon-chip sky" style="width: 36px; height: 36px;">▶</span>
+            <div style="min-width: 0;">
+              <h3 class="display-tight player-file-title" id="playerTitleText">Memutar Rekaman</h3>
+              <div style="font-size: 11.5px; color: var(--text-secondary);" id="playerMetaText">—</div>
+            </div>
+          </div>
+          <button type="button" class="mini-icon-btn" id="btnClosePlayerModal" title="Tutup Pemutar (Esc)">✕</button>
+        </div>
+
+        <div class="player-body">
+          <div class="player-video-wrap" id="playerVideoWrap">
+            <video id="builtinVideoPlayer" playsinline></video>
+          </div>
+
+          <!-- Custom Seek & Transport Bar -->
+          <div class="player-controls-bar">
+            <div class="player-seek-row">
+              <span class="player-time-label" id="playerCurrentTime">00:00</span>
+              <input
+                type="range"
+                class="player-seek-slider"
+                id="playerSeekSlider"
+                min="0"
+                max="1000"
+                value="0"
+                step="1"
+              />
+              <span class="player-time-label" id="playerTotalTime">00:00</span>
+            </div>
+
+            <div class="player-transport-row">
+              <div class="toolbar-group">
+                <button type="button" class="tb-btn primary" id="btnPlayerPlayPause" style="min-width: 96px;">
+                  <span id="playerPlayPauseLabel">⏸ Jeda</span>
+                </button>
+                <button type="button" class="tb-btn glass-btn" id="btnPlayerRewind" title="Mundur 5 detik (←)">
+                  <span>↺ 5d</span>
+                </button>
+                <button type="button" class="tb-btn glass-btn" id="btnPlayerForward" title="Maju 5 detik (→)">
+                  <span>5d ↻</span>
+                </button>
+              </div>
+
+              <div class="toolbar-group">
+                <button type="button" class="dock-icon-btn" id="btnPlayerMute" title="Bisukan / Suarakan Audio">
+                  <span id="playerMuteIcon">🔊</span>
+                </button>
+                <input
+                  type="range"
+                  class="player-vol-slider"
+                  id="playerVolumeSlider"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value="1"
+                  title="Volume Suara"
+                />
+
+                <select class="prop-select player-speed-select" id="playerSpeedSelect" title="Kecepatan Putar">
+                  <option value="0.5">0.5×</option>
+                  <option value="1" selected>1.0×</option>
+                  <option value="1.5">1.5×</option>
+                  <option value="2">2.0×</option>
+                </select>
+
+                <button type="button" class="dock-icon-btn" id="btnPlayerFullscreen" title="Layar Penuh (Fullscreen)">
+                  <span>⛶</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer" style="justify-content: space-between;">
+          <div style="display: flex; gap: 6px;">
+            <button type="button" class="tb-btn glass-btn" id="btnPlayerPrev" title="Rekaman Sebelumnya">
+              <span>◀ Sebelumnya</span>
+            </button>
+            <button type="button" class="tb-btn glass-btn" id="btnPlayerNext" title="Rekaman Berikutnya">
+              <span>Berikutnya ▶</span>
+            </button>
+          </div>
+
+          <div style="display: flex; gap: 6px;">
+            <button type="button" class="tb-btn glass-btn" id="btnPlayerShowFolder" title="Tampilkan file di Windows Explorer">
+              <span>📂 Buka Folder</span>
+            </button>
+            <button type="button" class="tb-btn glass-btn" id="btnPlayerOpenExternal" title="Buka dengan pemutar video eksternal Windows">
+              <span>↗ Aplikasi Luar</span>
+            </button>
+            <button type="button" class="tb-btn primary" id="btnPlayerDone" style="padding: 0 16px;">
+              <span>Tutup</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Floating Ink Toast Notification Pill -->
     <div class="toast-banner hidden" id="toastBanner">
       <span id="toastText"></span>
+      <button type="button" class="toast-action-btn hidden" id="toastActionBtn"></button>
     </div>
   </div>
 

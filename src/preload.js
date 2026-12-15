@@ -32,7 +32,9 @@ contextBridge.exposeInMainWorld('recordSilentAPI', {
 
   // File management
   listRecordings: () => ipcRenderer.invoke('recordings:list'),
+  getRecordingPlayUrl: (filePath) => ipcRenderer.invoke('recordings:play-url', filePath),
   deleteRecording: (filePath) => ipcRenderer.invoke('recordings:delete', filePath),
+  openFileExternal: (filePath) => ipcRenderer.invoke('shell:open-file', filePath),
   openFile: (filePath) => ipcRenderer.invoke('shell:open-file', filePath),
   showInFolder: (filePath) => ipcRenderer.invoke('shell:show-in-folder', filePath),
   openOutputDir: () => ipcRenderer.invoke('shell:open-output-dir'),
